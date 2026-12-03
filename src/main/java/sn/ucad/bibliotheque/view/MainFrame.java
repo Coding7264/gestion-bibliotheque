@@ -1,0 +1,110 @@
+package sn.ucad.bibliotheque.view;
+
+import sn.ucad.bibliotheque.service.EmpruntService;
+import sn.ucad.bibliotheque.service.EtudiantService;
+import sn.ucad.bibliotheque.service.LivreService;
+
+import javax.swing.*;
+import java.awt.*;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/** Fenêtre principale et navigation de l'application. */
+public class MainFrame extends JFrame {
+    private final CardLayout cards = new CardLayout();
+    private final JPanel content = new JPanel(cards);
+    private final Map<String, JButton> navigation = new LinkedHashMap<>();
+    private final DashboardPanel dashboard;
+
+    public MainFrame() {
+        super("Bibliothèque UCAD | Gestion");
+        EtudiantService etudiantService = new EtudiantService();
+        LivreService livreService = new LivreService();
+        EmpruntService empruntService = new EmpruntService();
+        setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
+        setMinimumSize(new Dimension(1100, 720));
+        setSize(1320, 850);
+        setLocationRelativeTo(null);
+        setLayout(new BorderLayout());
+
+        dashboard = new DashboardPanel(etudiantService, livreService, empruntService, this::showPage);
+        content.setBackground(Theme.PALE);
+        content.add(dashboard, "dashboard");
+        content.add(new EtudiantsPanel(etudiantService), "etudiants");
+        content.add(new LivresPanel(livreService), "livres");
+        content.add(new EmpruntsPanel(etudiantService, livreService, empruntService), "emprunts");
+        content.add(new RetoursPanel(empruntService), "retours");
+        content.add(new HistoriquePanel(empruntService), "historique");
+        add(buildSidebar(), BorderLayout.WEST);
+        add(content, BorderLayout.CENTER);
+        showPage("dashboard");
+    }
+
+    private JComponent buildSidebar() {
+        JPanel sidebar = new JPanel(new BorderLayout());
+        sidebar.setBackground(Theme.NAVY);
+        sidebar.setPreferredSize(new Dimension(230, 0));
+        sidebar.setBorder(BorderFactory.createEmptyBorder(24, 14, 18, 14));
+        JPanel brand = new JPanel(new BorderLayout(10, 0));
+        brand.setOpaque(false);
+        JLabel mark = new JLabel("B", SwingConstants.CENTER);
+        mark.setOpaque(true);
+        mark.setBackground(Theme.BLUE);
+        mark.setForeground(Color.WHITE);
+        mark.setFont(new Font("SansSerif", Font.BOLD, 22));
+        mark.setPreferredSize(new Dimension(42, 42));
+        JLabel name = new JLabel("BIBLIOTHÈQUE");
+        name.setForeground(Color.WHITE);
+        name.setFont(new Font("SansSerif", Font.BOLD, 14));
+        JLabel sub = new JLabel("UNIVERSITAIRE UCAD");
+        sub.setForeground(new Color(175, 191, 214));
+        sub.setFont(new Font("SansSerif", Font.PLAIN, 10));
+        JPanel text = new JPanel();
+        text.setOpaque(false);
+        text.setLayout(new BoxLayout(text, BoxLayout.Y_AXIS));
+        text.add(name);
+        text.add(Box.createVerticalStrut(4));
+        text.add(sub);
+        brand.add(mark, BorderLayout.WEST);
+        brand.add(text, BorderLayout.CENTER);
+
+        JPanel links = new JPanel();
+        links.setOpaque(false);
+        links.setLayout(new BoxLayout(links, BoxLayout.Y_AXIS));
+        links.setBorder(BorderFactory.createEmptyBorder(38, 0, 0, 0));
+        addNav(links, "dashboard", "⌂   Tableau de bord");
+        addNav(links, "etudiants", "♙   Étudiants");
+        addNav(links, "livres", "▤   Livres");
+        addNav(links, "emprunts", "⇄   Emprunts");
+        addNav(links, "retours", "↩   Retours");
+        addNav(links, "historique", "◷   Historique & retards");
+        JLabel footer = new JLabel("Gestion de bibliothèque · UCAD", SwingConstants.CENTER);
+        footer.setForeground(new Color(175, 191, 214));
+        footer.setFont(new Font("SansSerif", Font.PLAIN, 10));
+        sidebar.add(brand, BorderLayout.NORTH);
+        sidebar.add(links, BorderLayout.CENTER);
+        sidebar.add(footer, BorderLayout.SOUTH);
+        return sidebar;
+    }
+
+    private void addNav(JPanel parent, String page, String label) {
+        JButton button = Theme.navigationButton(label);
+        button.setHorizontalAlignment(SwingConstants.LEFT);
+        button.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
+        button.setPreferredSize(new Dimension(198, 44));
+        button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        button.addActionListener(e -> showPage(page));
+        navigation.put(page, button);
+        parent.add(button);
+        parent.add(Box.createVerticalStrut(7));
+    }
+
+    private void showPage(String page) {
+        cards.show(content, page);
+        navigation.forEach((key, button) -> {
+            boolean selected = key.equals(page);
+            Theme.setNavigationSelected(button, selected);
+        });
+        if ("dashboard".equals(page)) dashboard.refreshData();
+    }
+}
