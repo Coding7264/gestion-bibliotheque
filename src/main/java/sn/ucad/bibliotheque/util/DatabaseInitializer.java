@@ -1,4 +1,3 @@
-
 package sn.ucad.bibliotheque.util;
 
 import java.sql.Connection;
@@ -44,6 +43,16 @@ public class DatabaseInitializer {
             );
             """;
 
+        String sqlUtilisateurs = """
+            CREATE TABLE IF NOT EXISTS utilisateurs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                identifiant TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                mot_de_passe TEXT NOT NULL,
+                sel TEXT NOT NULL,
+                role TEXT NOT NULL CHECK (role IN ('ADMIN', 'ADHERENT'))
+            );
+            """;
+
         String indexEmpruntActifUnique = """
             CREATE UNIQUE INDEX IF NOT EXISTS idx_un_emprunt_actif_par_livre
             ON emprunts(livre_id)
@@ -56,6 +65,7 @@ public class DatabaseInitializer {
             statement.execute(sqlEtudiants);
             statement.execute(sqlLivres);
             statement.execute(sqlEmprunts);
+            statement.execute(sqlUtilisateurs);
             statement.execute(indexEmpruntActifUnique);
 
             System.out.println("Base de données initialisée avec succès.");
