@@ -9,6 +9,7 @@ import java.time.format.DateTimeFormatter;
 
 final class RetoursPanel extends JPanel {
     private final EmpruntService service;
+    private final Runnable onStockChanged;
     private final JTextField idField = new JTextField(12);
     private final JLabel details = new JLabel("Recherchez un emprunt pour afficher ses informations.");
     private final JButton returnButton = Theme.button("Enregistrer le retour", true);
@@ -16,7 +17,12 @@ final class RetoursPanel extends JPanel {
     private final DateTimeFormatter date = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     RetoursPanel(EmpruntService service) {
+        this(service, () -> { });
+    }
+
+    RetoursPanel(EmpruntService service, Runnable onStockChanged) {
         this.service = service;
+        this.onStockChanged = onStockChanged;
         setLayout(new BorderLayout(0, 18)); setBackground(Theme.PALE);
         setBorder(BorderFactory.createEmptyBorder(26, 30, 28, 30));
         add(Theme.page("Enregistrer un retour", "Retrouver un prêt et clôturer son emprunt").getComponent(0), BorderLayout.NORTH);
@@ -75,6 +81,7 @@ final class RetoursPanel extends JPanel {
         if (selected == null || selected.getDateRetourEffective() != null) return;
         try {
             service.enregistrerRetour(selected.getId());
+            onStockChanged.run();
             JOptionPane.showMessageDialog(this, "Retour enregistré. Le livre est de nouveau disponible.",
                 "Confirmation", JOptionPane.INFORMATION_MESSAGE);
             findLoan();

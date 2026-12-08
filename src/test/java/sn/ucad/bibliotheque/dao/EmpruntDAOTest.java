@@ -142,22 +142,33 @@ public class EmpruntDAOTest {
     }
 
     @Test
-    public void testClesEtrangeresEtUnSeulEmpruntActifParLivre() throws Exception {
+    public void testClesEtrangeresEtEmpruntsMultiplesDansLaLimiteDuStock() throws Exception {
         EtudiantDAO etudiantDAO = new EtudiantDAO();
         LivreDAO livreDAO = new LivreDAO();
         EmpruntDAO empruntDAO = new EmpruntDAO();
         String matricule = "ETU-" + UUID.randomUUID();
         String isbn = "ISBN-" + UUID.randomUUID();
         etudiantDAO.ajouter(new Etudiant(0, "Ndiaye", "Fatou", null, matricule));
-        livreDAO.ajouter(new Livre(0, "SQL", "Auteur", 2024, isbn));
+        String secondMatricule = "ETU-" + UUID.randomUUID();
+        etudiantDAO.ajouter(new Etudiant(0, "Fall", "Awa", null, secondMatricule));
+        String thirdMatricule = "ETU-" + UUID.randomUUID();
+        etudiantDAO.ajouter(new Etudiant(0, "Sow", "Moussa", null, thirdMatricule));
+        livreDAO.ajouter(new Livre(0, "SQL", "Auteur", 2024, isbn,
+            "Informatique", null, 2, 2));
         Etudiant etudiant = etudiantDAO.rechercherParMatricule(matricule);
+        Etudiant secondEtudiant = etudiantDAO.rechercherParMatricule(secondMatricule);
+        Etudiant thirdEtudiant = etudiantDAO.rechercherParMatricule(thirdMatricule);
         Livre livre = livreDAO.rechercherParIsbn(isbn);
 
         Emprunt premier = new Emprunt(0, etudiant, livre, LocalDate.now(),
             LocalDate.now().plusDays(14));
-        empruntDAO.ajouter(premier);
+        int premierId = empruntDAO.ajouter(premier);
+        int secondId = empruntDAO.ajouter(
+            new Emprunt(0, secondEtudiant, livre, LocalDate.now(), LocalDate.now().plusDays(14)));
+        assertNotEquals(premierId, secondId);
+        assertEquals(0, livreDAO.rechercherParId(livre.getId()).getQuantiteDisponible());
         assertThrows(java.sql.SQLException.class, () -> empruntDAO.ajouter(
-            new Emprunt(0, etudiant, livre, LocalDate.now(), LocalDate.now().plusDays(14))));
+            new Emprunt(0, thirdEtudiant, livre, LocalDate.now(), LocalDate.now().plusDays(14))));
 
         try (var connection = sn.ucad.bibliotheque.util.DatabaseConnection.getConnection();
              var statement = connection.createStatement();

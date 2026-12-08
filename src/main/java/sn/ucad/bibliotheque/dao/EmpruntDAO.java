@@ -68,6 +68,22 @@ public class EmpruntDAO {
         );
     }
 
+    public boolean existeEmpruntActif(Connection connection, int etudiantId, int livreId)
+            throws SQLException {
+        try (PreparedStatement statement = connection.prepareStatement(
+                """
+                SELECT 1 FROM emprunts
+                WHERE etudiant_id = ? AND livre_id = ? AND date_retour_effective IS NULL
+                LIMIT 1
+                """)) {
+            statement.setInt(1, etudiantId);
+            statement.setInt(2, livreId);
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next();
+            }
+        }
+    }
+
     // Rechercher un emprunt par son identifiant
     public Emprunt rechercherParId(int id) throws SQLException {
 

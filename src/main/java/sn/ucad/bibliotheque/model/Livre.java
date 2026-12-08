@@ -3,19 +3,46 @@ package sn.ucad.bibliotheque.model;
 public class Livre extends Document implements Empruntable {
 
     private String isbn;
-    private boolean disponible;
+    private String categorie;
+    private String maisonEdition;
+    private int quantiteTotale;
+    private int quantiteDisponible;
 
     public Livre(int id, String titre, String auteur,
                  int anneePublication, String isbn) {
+        this(id, titre, auteur, anneePublication, isbn, "Autres", null, 1, 1);
+    }
+
+    public Livre(int id, String titre, String auteur, int anneePublication, String isbn,
+                 String categorie, String maisonEdition, int quantiteTotale, int quantiteDisponible) {
 
         super(id, titre, auteur, anneePublication);
 
         this.isbn = isbn;
-        this.disponible = true;
+        this.categorie = categorie;
+        this.maisonEdition = maisonEdition;
+        this.quantiteTotale = quantiteTotale;
+        this.quantiteDisponible = quantiteDisponible;
     }
 
     public String getIsbn() {
         return isbn;
+    }
+
+    public String getCategorie() {
+        return categorie;
+    }
+
+    public String getMaisonEdition() {
+        return maisonEdition;
+    }
+
+    public int getQuantiteTotale() {
+        return quantiteTotale;
+    }
+
+    public int getQuantiteDisponible() {
+        return quantiteDisponible;
     }
 
     @Override
@@ -25,18 +52,20 @@ public class Livre extends Document implements Empruntable {
 
     @Override
     public boolean estDisponible() {
-        return disponible;
+        return quantiteDisponible > 0;
     }
 
     @Override
     public void emprunter() {
-        if (disponible) {
-            disponible = false;
+        if (quantiteDisponible > 0) {
+            quantiteDisponible--;
         }
     }
 
     @Override
     public void retourner() {
-        disponible = true;
+        if (quantiteDisponible < quantiteTotale) {
+            quantiteDisponible++;
+        }
     }
 }

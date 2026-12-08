@@ -4,10 +4,24 @@ import sn.ucad.bibliotheque.dao.LivreDAO;
 import sn.ucad.bibliotheque.model.Livre;
 
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.List;
 
 /** Operations métier disponibles pour la gestion des livres. */
 public class LivreService {
+    public static final List<String> CATEGORIES = List.of(
+        "Informatique",
+        "Mathématiques",
+        "Physique",
+        "Chimie",
+        "Économie et gestion",
+        "Droit",
+        "Littérature",
+        "Sciences sociales",
+        "Langues",
+        "Autres"
+    );
+
     private final LivreDAO livreDAO;
 
     public LivreService() {
@@ -32,11 +46,19 @@ public class LivreService {
 
     public void ajouter(Livre livre) throws SQLException {
         verifier(livre);
+        verifierIsbnUnique(livre);
         livreDAO.ajouter(livre);
     }
 
     public void modifier(Livre livre) throws SQLException {
         verifier(livre);
+        verifierIsbnUnique(livre);
+        int empruntsEnCours = livreDAO.compterEmpruntsEnCours(livre.getId());
+        int exemplairesEmpruntes = livre.getQuantiteTotale() - livre.getQuantiteDisponible();
+        if (exemplairesEmpruntes < empruntsEnCours) {
+            throw new IllegalArgumentException(
+                "Le stock doit tenir compte des exemplaires déjà empruntés.");
+        }
         livreDAO.modifier(livre);
     }
 
@@ -45,11 +67,33 @@ public class LivreService {
     }
 
     private void verifier(Livre livre) {
-        if (livre == null || vide(livre.getTitre()) || vide(livre.getAuteur())) {
-            throw new IllegalArgumentException("Le titre et l'auteur sont obligatoires.");
+        if (livre == null || vide(livre.getTitre()) || vide(livre.getAuteur())
+                || vide(livre.getIsbn()) || vide(livre.getCategorie())) {
+            throw new IllegalArgumentException(
+                "Le titre, l'auteur, l'ISBN et la catégorie sont obligatoires.");
         }
-        if (livre.getAnneePublication() < 0) {
-            throw new IllegalArgumentException("L'année de publication est invalide.");
+        if (!CATEGORIES.contains(livre.getCategorie())) {
+            throw new IllegalArgumentException("Sélectionnez une catégorie valide.");
+        }
+        int anneeActuelle = LocalDate.now().getYear();
+        if (livre.getAnneePublication() < 1 || livre.getAnneePublication() > anneeActuelle) {
+            throw new IllegalArgumentException(
+                "L'année doit être comprise entre 1 et " + anneeActuelle + ".");
+        }
+        if (livre.getQuantiteTotale() <= 0) {
+            throw new IllegalArgumentException("La quantité totale doit être un entier positif.");
+        }
+        if (livre.getQuantiteDisponible() < 0
+                || livre.getQuantiteDisponible() > livre.getQuantiteTotale()) {
+            throw new IllegalArgumentException(
+                "La quantité disponible doit être comprise entre 0 et la quantité totale.");
+        }
+    }
+
+    private void verifierIsbnUnique(Livre livre) throws SQLException {
+        Livre existant = livreDAO.rechercherParIsbn(livre.getIsbn().trim());
+        if (existant != null && existant.getId() != livre.getId()) {
+            throw new IllegalArgumentException("Un livre avec cet ISBN existe déjà.");
         }
     }
 

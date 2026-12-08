@@ -80,6 +80,22 @@ class SwingViewsTest {
     }
 
     @Test
+    void catalogueLivresAfficheCategorieStockEtDisponibilite() throws Exception {
+        LivreService books = new LivreService();
+        books.ajouter(new Livre(0, "Bases de données", "Auteur test", 2024,
+            "ISBN-" + UUID.randomUUID(), "Informatique", "Presses UCAD", 4, 2));
+
+        LivresPanel panel = new LivresPanel(books);
+        JTable table = findTables(panel).get(0);
+
+        assertEquals("Catégorie", table.getColumnName(3));
+        assertEquals("Stock", table.getColumnName(4));
+        assertEquals("Disponibilité", table.getColumnName(5));
+        assertEquals("Informatique", table.getValueAt(0, 3));
+        assertEquals("2 / 4", table.getValueAt(0, 4));
+    }
+
+    @Test
     void numeroReelEstVisibleEtRechercheDeRetourControleLesEtats() throws Exception {
         EtudiantService students = new EtudiantService();
         LivreService books = new LivreService();

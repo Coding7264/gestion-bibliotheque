@@ -26,7 +26,13 @@ public class DatabaseInitializer {
                 annee_publication INTEGER,
                 isbn TEXT UNIQUE,
                 disponible INTEGER NOT NULL DEFAULT 1
-                    CHECK (disponible IN (0, 1))
+                    CHECK (disponible IN (0, 1)),
+                categorie TEXT NOT NULL DEFAULT 'Autres',
+                maison_edition TEXT,
+                quantite_totale INTEGER NOT NULL DEFAULT 1
+                    CHECK (quantite_totale > 0),
+                quantite_disponible INTEGER NOT NULL DEFAULT 1
+                    CHECK (quantite_disponible >= 0 AND quantite_disponible <= quantite_totale)
             );
             """;
 
@@ -53,9 +59,15 @@ public class DatabaseInitializer {
             );
             """;
 
-        String indexEmpruntActifUnique = """
-            CREATE UNIQUE INDEX IF NOT EXISTS idx_un_emprunt_actif_par_livre
+        String indexEmpruntsActifsParLivre = """
+            CREATE INDEX IF NOT EXISTS idx_emprunts_actifs_par_livre
             ON emprunts(livre_id)
+            WHERE date_retour_effective IS NULL
+            """;
+
+        String indexEmpruntsActifsParEtudiantEtLivre = """
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_un_emprunt_actif_par_etudiant_livre
+            ON emprunts(etudiant_id, livre_id)
             WHERE date_retour_effective IS NULL
             """;
 
@@ -64,9 +76,23 @@ public class DatabaseInitializer {
 
             statement.execute(sqlEtudiants);
             statement.execute(sqlLivres);
+            ajouterColonneSiAbsente(connection, statement, "categorie",
+                "TEXT NOT NULL DEFAULT 'Autres'");
+            ajouterColonneSiAbsente(connection, statement, "maison_edition", "TEXT");
+            ajouterColonneSiAbsente(connection, statement, "quantite_totale",
+                "INTEGER NOT NULL DEFAULT 1 CHECK (quantite_totale > 0)");
+            ajouterColonneSiAbsente(connection, statement, "quantite_disponible",
+                "INTEGER NOT NULL DEFAULT 1 "
+                    + "CHECK (quantite_disponible >= 0 AND quantite_disponible <= quantite_totale)");
             statement.execute(sqlEmprunts);
             statement.execute(sqlUtilisateurs);
-            statement.execute(indexEmpruntActifUnique);
+            statement.execute("DROP INDEX IF EXISTS idx_un_emprunt_actif_par_livre");
+            statement.execute(indexEmpruntsActifsParLivre);
+            statement.execute(indexEmpruntsActifsParEtudiantEtLivre);
+            if (lireVersionSchema(connection) < 1) {
+                migrerStock(connection, statement);
+                statement.execute("PRAGMA user_version = 1");
+            }
 
             System.out.println("Base de données initialisée avec succès.");
 
@@ -74,6 +100,127 @@ public class DatabaseInitializer {
             throw new IllegalStateException(
                 "Impossible d'initialiser la base de données.", e
             );
+        }
+    }
+
+    private static void ajouterColonneSiAbsente(Connection connection, Statement statement,
+                                                 String colonne, String definition)
+            throws SQLException {
+        boolean existe = false;
+        try (Statement inspection = connection.createStatement();
+             var result = inspection.executeQuery("PRAGMA table_info(livres)")) {
+            while (result.next()) {
+                if (colonne.equals(result.getString("name"))) {
+                    existe = true;
+                    break;
+                }
+            }
+        }
+        if (!existe) {
+            statement.execute("ALTER TABLE livres ADD COLUMN " + colonne + " " + definition);
+        }
+    }
+
+    private static int lireVersionSchema(Connection connection) throws SQLException {
+        try (Statement statement = connection.createStatement();
+             var result = statement.executeQuery("PRAGMA user_version")) {
+            return result.next() ? result.getInt(1) : 0;
+        }
+    }
+
+    private static void migrerStock(Connection connection, Statement statement) throws SQLException {
+        autoriserStockNul(connection, statement);
+        try (var result = statement.executeQuery("""
+                SELECT l.id
+                FROM livres l
+                WHERE l.quantite_totale < (
+                    SELECT COUNT(*)
+                    FROM emprunts e
+                    WHERE e.livre_id = l.id AND e.date_retour_effective IS NULL
+                )
+                """)) {
+            if (result.next()) {
+                throw new SQLException(
+                    "Le nombre d'emprunts actifs dépasse le stock total d'un livre.");
+            }
+        }
+        statement.executeUpdate("""
+            UPDATE livres
+            SET quantite_disponible = MIN(
+                quantite_disponible,
+                quantite_totale - (
+                    SELECT COUNT(*)
+                    FROM emprunts e
+                    WHERE e.livre_id = livres.id AND e.date_retour_effective IS NULL
+                ),
+                CASE WHEN disponible = 0 THEN 0 ELSE quantite_totale END
+            )
+            """);
+        statement.executeUpdate("""
+            UPDATE livres
+            SET disponible = CASE WHEN quantite_disponible > 0 THEN 1 ELSE 0 END
+            """);
+    }
+
+    private static void autoriserStockNul(Connection connection, Statement statement)
+            throws SQLException {
+        String schemaSql;
+        try (Statement inspection = connection.createStatement();
+             var result = inspection.executeQuery(
+                 "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'livres'")) {
+            if (!result.next()) {
+                throw new SQLException("La table des livres est introuvable.");
+            }
+            schemaSql = result.getString(1);
+        }
+        if (schemaSql == null
+                || !schemaSql.toLowerCase(java.util.Locale.ROOT)
+                    .replaceAll("\\s+", "").contains("quantite_disponible>0")) {
+            return;
+        }
+
+        statement.execute("PRAGMA foreign_keys = OFF");
+        boolean autoCommit = connection.getAutoCommit();
+        connection.setAutoCommit(false);
+        try (Statement migration = connection.createStatement()) {
+            migration.execute("""
+                CREATE TABLE livres_stock_migration (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    titre TEXT NOT NULL,
+                    auteur TEXT NOT NULL,
+                    annee_publication INTEGER,
+                    isbn TEXT UNIQUE,
+                    disponible INTEGER NOT NULL DEFAULT 1 CHECK (disponible IN (0, 1)),
+                    categorie TEXT NOT NULL DEFAULT 'Autres',
+                    maison_edition TEXT,
+                    quantite_totale INTEGER NOT NULL DEFAULT 1 CHECK (quantite_totale > 0),
+                    quantite_disponible INTEGER NOT NULL DEFAULT 1
+                        CHECK (quantite_disponible >= 0 AND quantite_disponible <= quantite_totale)
+                )
+                """);
+            migration.execute("""
+                INSERT INTO livres_stock_migration (
+                    id, titre, auteur, annee_publication, isbn, disponible, categorie,
+                    maison_edition, quantite_totale, quantite_disponible
+                )
+                SELECT id, titre, auteur, annee_publication, isbn, disponible, categorie,
+                    maison_edition, quantite_totale, quantite_disponible
+                FROM livres
+                """);
+            migration.execute("DROP TABLE livres");
+            migration.execute("ALTER TABLE livres_stock_migration RENAME TO livres");
+            try (var violations = migration.executeQuery("PRAGMA foreign_key_check")) {
+                if (violations.next()) {
+                    throw new SQLException("La migration du stock a détecté une clé étrangère invalide.");
+                }
+            }
+            connection.commit();
+        } catch (SQLException e) {
+            connection.rollback();
+            throw e;
+        } finally {
+            connection.setAutoCommit(autoCommit);
+            statement.execute("PRAGMA foreign_keys = ON");
         }
     }
 }

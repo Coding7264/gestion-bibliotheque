@@ -36,7 +36,7 @@ public class EmpruntService {
 
     /**
      * Enregistre un emprunt en base. Les contrôles métier et les changements
-     * de disponibilité sont validés ensemble dans une transaction SQLite.
+     * de stock sont validés ensemble dans une transaction SQLite.
      */
     public Emprunt enregistrerEmprunt(int etudiantId, int livreId)
             throws SQLException {
@@ -52,12 +52,16 @@ public class EmpruntService {
                 if (livre == null) {
                     throw new IllegalStateException("Le livre demandé n'existe pas.");
                 }
-                if (!livre.estDisponible()) {
-                    throw new IllegalStateException("Ce livre n'est pas disponible.");
+                if (empruntDAO.existeEmpruntActif(connection, etudiantId, livreId)) {
+                    throw new IllegalStateException("Cet étudiant a déjà emprunté ce livre.");
                 }
-                if (!livreDAO.marquerIndisponible(connection, livreId)) {
-                    throw new IllegalStateException("Ce livre vient d'être emprunté.");
+                if (livre.getQuantiteDisponible() <= 0) {
+                    throw new IllegalStateException("Aucun exemplaire de ce livre n'est disponible.");
                 }
+                if (!livreDAO.decrementerStock(connection, livreId)) {
+                    throw new IllegalStateException("Le stock de ce livre vient d'être épuisé.");
+                }
+                livre.emprunter();
 
                 LocalDate aujourdHui = LocalDate.now();
                 Emprunt emprunt = new Emprunt(0, etudiant, livre, aujourdHui,
@@ -69,11 +73,6 @@ public class EmpruntService {
                 return saved;
             } catch (SQLException | RuntimeException e) {
                 rollback(connection, e);
-                if (e instanceof SQLException sqlException
-                        && sqlException.getMessage() != null
-                        && sqlException.getMessage().contains("idx_un_emprunt_actif_par_livre")) {
-                    throw new IllegalStateException("Ce livre possède déjà un emprunt actif.", e);
-                }
                 throw e;
             }
         }
@@ -102,9 +101,10 @@ public class EmpruntService {
                 if (!empruntDAO.enregistrerRetour(connection, empruntId, dateRetour)) {
                     throw new IllegalStateException("Cet emprunt a déjà été retourné.");
                 }
-                if (!livreDAO.marquerDisponible(connection, emprunt.getLivre().getId())) {
-                    throw new SQLException("La disponibilité du livre est incohérente.");
+                if (!livreDAO.incrementerStock(connection, emprunt.getLivre().getId())) {
+                    throw new SQLException("Le stock du livre ne peut pas être augmenté.");
                 }
+                emprunt.getLivre().retourner();
                 connection.commit();
             } catch (SQLException | RuntimeException e) {
                 rollback(connection, e);

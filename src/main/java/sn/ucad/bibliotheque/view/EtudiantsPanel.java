@@ -37,20 +37,39 @@ final class EtudiantsPanel extends JPanel {
     private JPanel buildForm() {
         JPanel form = Theme.surface();
         form.setPreferredSize(new Dimension(290, 0));
-        JPanel fields = new JPanel(new GridLayout(0, 1, 0, 7));
+        JPanel fields = new JPanel(new GridBagLayout());
         fields.setOpaque(false);
-        fields.add(label("Nom")); fields.add(nom);
-        fields.add(label("Prénom")); fields.add(prenom);
-        fields.add(label("Adresse e-mail")); fields.add(email);
-        fields.add(label("Matricule")); fields.add(matricule);
+        String[] labels = { "Nom", "Prénom", "Adresse e-mail", "Matricule" };
+        JTextField[] inputs = { nom, prenom, email, matricule };
+        for (int i = 0; i < inputs.length; i++) {
+            inputs[i].setPreferredSize(new Dimension(200, 38));
+            GridBagConstraints constraints = new GridBagConstraints();
+            constraints.gridx = 0;
+            constraints.gridy = i;
+            constraints.weightx = 1;
+            constraints.fill = GridBagConstraints.HORIZONTAL;
+            constraints.insets = new Insets(0, 0, 14, 0);
+            fields.add(formField(labels[i], inputs[i]), constraints);
+        }
+        GridBagConstraints spacer = new GridBagConstraints();
+        spacer.gridx = 0;
+        spacer.gridy = inputs.length;
+        spacer.weighty = 1;
+        spacer.fill = GridBagConstraints.BOTH;
+        fields.add(Box.createGlue(), spacer);
+
         JButton save = Theme.button("Enregistrer", true);
-        JButton clear = Theme.button("Nouveau / Effacer", false);
-        JPanel actions = new JPanel(new GridLayout(1, 1, 0, 8));
+        JButton clear = Theme.button("Vider le formulaire", false);
+        JPanel actions = new JPanel(new GridLayout(0, 1, 0, 8));
         actions.setOpaque(false);
-        actions.add(save); actions.add(clear);
+        actions.add(save);
+        actions.add(clear);
         JPanel center = new JPanel(new BorderLayout(0, 14));
         center.setOpaque(false);
-        center.add(label("Fiche étudiant"), BorderLayout.NORTH);
+        JLabel title = label("Fiche étudiant");
+        title.setFont(new Font("SansSerif", Font.BOLD, 15));
+        title.setForeground(Theme.INK);
+        center.add(title, BorderLayout.NORTH);
         center.add(fields, BorderLayout.CENTER);
         center.add(actions, BorderLayout.SOUTH);
         form.add(center, BorderLayout.CENTER);
@@ -59,11 +78,25 @@ final class EtudiantsPanel extends JPanel {
         return form;
     }
 
+    private JPanel formField(String caption, JTextField input) {
+        JPanel field = new JPanel(new BorderLayout(0, 7));
+        field.setOpaque(false);
+        field.add(label(caption), BorderLayout.NORTH);
+        field.add(input, BorderLayout.CENTER);
+        return field;
+    }
+
     private JPanel buildTable() {
         JPanel surface = Theme.surface();
         JTable table = new JTable(model);
         Theme.styleTable(table);
         table.removeColumn(table.getColumnModel().getColumn(0));
+        table.setAutoResizeMode(JTable.AUTO_RESIZE_LAST_COLUMN);
+        table.setRowHeight(36);
+        table.getColumnModel().getColumn(0).setPreferredWidth(120);
+        table.getColumnModel().getColumn(1).setPreferredWidth(140);
+        table.getColumnModel().getColumn(2).setPreferredWidth(220);
+        table.getColumnModel().getColumn(3).setPreferredWidth(280);
         table.getSelectionModel().addListSelectionListener(event -> {
             if (!event.getValueIsAdjusting() && table.getSelectedRow() >= 0) {
                 int row = table.convertRowIndexToModel(table.getSelectedRow());
@@ -76,6 +109,7 @@ final class EtudiantsPanel extends JPanel {
         });
         JPanel tools = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
         tools.setOpaque(false);
+        search.setPreferredSize(new Dimension(240, 36));
         search.putClientProperty("JTextField.placeholderText", "Nom, prénom ou matricule");
         JButton delete = Theme.dangerButton("Supprimer");
         JButton refresh = Theme.button("Actualiser", false);

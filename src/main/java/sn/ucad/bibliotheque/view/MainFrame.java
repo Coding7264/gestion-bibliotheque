@@ -15,6 +15,8 @@ public class MainFrame extends JFrame {
     private final JPanel content = new JPanel(cards);
     private final Map<String, JButton> navigation = new LinkedHashMap<>();
     private final DashboardPanel dashboard;
+    private final LivresPanel livresPanel;
+    private final EmpruntsPanel empruntsPanel;
 
     public MainFrame() {
         super("Bibliothèque UCAD | Gestion");
@@ -28,12 +30,15 @@ public class MainFrame extends JFrame {
         setLayout(new BorderLayout());
 
         dashboard = new DashboardPanel(etudiantService, livreService, empruntService, this::showPage);
+        livresPanel = new LivresPanel(livreService);
+        empruntsPanel = new EmpruntsPanel(etudiantService, livreService, empruntService,
+            livresPanel::refresh);
         content.setBackground(Theme.PALE);
         content.add(dashboard, "dashboard");
         content.add(new EtudiantsPanel(etudiantService), "etudiants");
-        content.add(new LivresPanel(livreService), "livres");
-        content.add(new EmpruntsPanel(etudiantService, livreService, empruntService), "emprunts");
-        content.add(new RetoursPanel(empruntService), "retours");
+        content.add(livresPanel, "livres");
+        content.add(empruntsPanel, "emprunts");
+        content.add(new RetoursPanel(empruntService, livresPanel::refresh), "retours");
         content.add(new HistoriquePanel(empruntService), "historique");
         add(buildSidebar(), BorderLayout.WEST);
         add(content, BorderLayout.CENTER);
@@ -81,9 +86,20 @@ public class MainFrame extends JFrame {
         JLabel footer = new JLabel("Gestion de bibliothèque · UCAD", SwingConstants.CENTER);
         footer.setForeground(new Color(175, 191, 214));
         footer.setFont(new Font("SansSerif", Font.PLAIN, 10));
+        JPanel sidebarBottom = new JPanel();
+        sidebarBottom.setOpaque(false);
+        sidebarBottom.setLayout(new BoxLayout(sidebarBottom, BoxLayout.Y_AXIS));
+        footer.setAlignmentX(Component.CENTER_ALIGNMENT);
+        JButton logout = Theme.dangerButton("↪   Déconnexion");
+        logout.setAlignmentX(Component.CENTER_ALIGNMENT);
+        logout.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
+        logout.addActionListener(e -> logout());
+        sidebarBottom.add(footer);
+        sidebarBottom.add(Box.createVerticalStrut(12));
+        sidebarBottom.add(logout);
         sidebar.add(brand, BorderLayout.NORTH);
         sidebar.add(links, BorderLayout.CENTER);
-        sidebar.add(footer, BorderLayout.SOUTH);
+        sidebar.add(sidebarBottom, BorderLayout.SOUTH);
         return sidebar;
     }
 
@@ -106,5 +122,14 @@ public class MainFrame extends JFrame {
             Theme.setNavigationSelected(button, selected);
         });
         if ("dashboard".equals(page)) dashboard.refreshData();
+        if ("livres".equals(page)) livresPanel.refresh();
+        if ("emprunts".equals(page)) empruntsPanel.refresh();
+    }
+
+    private void logout() {
+        dispose();
+        LoginDialog login = new LoginDialog();
+        login.setVisible(true);
+        if (login.getRole() != null) new MainFrame().setVisible(true);
     }
 }

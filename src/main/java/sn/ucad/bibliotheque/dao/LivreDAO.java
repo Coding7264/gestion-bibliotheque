@@ -17,30 +17,36 @@ public class LivreDAO {
             statement.setInt(1, id);
             try (ResultSet result = statement.executeQuery()) {
                 if (result.next()) {
-                    Livre livre = new Livre(result.getInt("id"), result.getString("titre"),
-                        result.getString("auteur"), result.getInt("annee_publication"),
-                        result.getString("isbn"));
-                    if (result.getInt("disponible") == 0) livre.emprunter();
-                    return livre;
+                    return mapper(result);
                 }
             }
         }
         return null;
     }
 
-    /** Réserve le livre seulement s'il est encore disponible. */
-    public boolean marquerIndisponible(Connection connection, int livreId) throws SQLException {
+    /** Décrémente le stock disponible sans permettre de quantité négative. */
+    public boolean decrementerStock(Connection connection, int livreId) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
-                "UPDATE livres SET disponible = 0 WHERE id = ? AND disponible = 1")) {
+                """
+                UPDATE livres
+                SET quantite_disponible = quantite_disponible - 1,
+                    disponible = CASE WHEN quantite_disponible - 1 > 0 THEN 1 ELSE 0 END
+                WHERE id = ? AND quantite_disponible > 0
+                    AND quantite_disponible <= quantite_totale
+                """)) {
             statement.setInt(1, livreId);
             return statement.executeUpdate() == 1;
         }
     }
 
-    /** Rend le livre disponible dans la transaction de retour. */
-    public boolean marquerDisponible(Connection connection, int livreId) throws SQLException {
+    /** Incrémente le stock disponible sans dépasser le stock total. */
+    public boolean incrementerStock(Connection connection, int livreId) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
-                "UPDATE livres SET disponible = 1 WHERE id = ? AND disponible = 0")) {
+                """
+                UPDATE livres
+                SET quantite_disponible = quantite_disponible + 1, disponible = 1
+                WHERE id = ? AND quantite_disponible < quantite_totale
+                """)) {
             statement.setInt(1, livreId);
             return statement.executeUpdate() == 1;
         }
@@ -50,8 +56,11 @@ public class LivreDAO {
     public void ajouter(Livre livre) throws SQLException {
 
         String sql = """
-            INSERT INTO livres (titre, auteur, annee_publication, isbn, disponible)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO livres (
+                titre, auteur, annee_publication, isbn, disponible, categorie,
+                maison_edition, quantite_totale, quantite_disponible
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
         try (Connection connection = DatabaseConnection.getConnection();
@@ -62,6 +71,7 @@ public class LivreDAO {
             statement.setInt(3, livre.getAnneePublication());
             statement.setString(4, livre.getIsbn());
             statement.setInt(5, livre.estDisponible() ? 1 : 0);
+            remplirNouvellesDonnees(statement, livre, 6);
 
             statement.executeUpdate();
         }
@@ -80,19 +90,7 @@ public class LivreDAO {
             try (ResultSet result = statement.executeQuery()) {
 
                 if (result.next()) {
-                    Livre livre = new Livre(
-                        result.getInt("id"),
-                        result.getString("titre"),
-                        result.getString("auteur"),
-                        result.getInt("annee_publication"),
-                        result.getString("isbn")
-                    );
-
-                    if (result.getInt("disponible") == 0) {
-                        livre.emprunter();
-                    }
-
-                    return livre;
+                    return mapper(result);
                 }
             }
         }
@@ -113,19 +111,7 @@ public class LivreDAO {
 
             while (result.next()) {
 
-                Livre livre = new Livre(
-                    result.getInt("id"),
-                    result.getString("titre"),
-                    result.getString("auteur"),
-                    result.getInt("annee_publication"),
-                    result.getString("isbn")
-                );
-
-                if (result.getInt("disponible") == 0) {
-                    livre.emprunter();
-                }
-
-                livres.add(livre);
+                livres.add(mapper(result));
             }
         }
 
@@ -137,7 +123,8 @@ public class LivreDAO {
 
         String sql = """
             UPDATE livres
-            SET titre = ?, auteur = ?, annee_publication = ?, isbn = ?
+            SET titre = ?, auteur = ?, annee_publication = ?, isbn = ?, categorie = ?,
+                maison_edition = ?, quantite_totale = ?, quantite_disponible = ?, disponible = ?
             WHERE id = ?
             """;
 
@@ -148,7 +135,9 @@ public class LivreDAO {
             statement.setString(2, livre.getAuteur());
             statement.setInt(3, livre.getAnneePublication());
             statement.setString(4, livre.getIsbn());
-            statement.setInt(5, livre.getId());
+            remplirNouvellesDonnees(statement, livre, 5);
+            statement.setInt(9, livre.estDisponible() ? 1 : 0);
+            statement.setInt(10, livre.getId());
 
             statement.executeUpdate();
         }
@@ -167,35 +156,51 @@ public class LivreDAO {
         }
     }
     public Livre rechercherParId(int id) throws SQLException {
-
-    String sql = "SELECT * FROM livres WHERE id = ?";
-
-    try (Connection connection = DatabaseConnection.getConnection();
-         PreparedStatement statement = connection.prepareStatement(sql)) {
-
-        statement.setInt(1, id);
-
-        try (ResultSet result = statement.executeQuery()) {
-
-            if (result.next()) {
-
-                Livre livre = new Livre(
-                    result.getInt("id"),
-                    result.getString("titre"),
-                    result.getString("auteur"),
-                    result.getInt("annee_publication"),
-                    result.getString("isbn")
-                );
-
-                if (result.getInt("disponible") == 0) {
-                    livre.emprunter();
+        String sql = "SELECT * FROM livres WHERE id = ?";
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, id);
+            try (ResultSet result = statement.executeQuery()) {
+                if (result.next()) {
+                    return mapper(result);
                 }
+            }
+        }
+        return null;
+    }
 
-                return livre;
+    public int compterEmpruntsEnCours(int livreId) throws SQLException {
+        String sql = "SELECT COUNT(*) FROM emprunts WHERE livre_id = ? "
+            + "AND date_retour_effective IS NULL";
+        try (Connection connection = DatabaseConnection.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, livreId);
+            try (ResultSet result = statement.executeQuery()) {
+                return result.next() ? result.getInt(1) : 0;
             }
         }
     }
 
-    return null;
-}
+    private void remplirNouvellesDonnees(PreparedStatement statement, Livre livre, int debut)
+            throws SQLException {
+        statement.setString(debut, livre.getCategorie());
+        statement.setString(debut + 1, livre.getMaisonEdition());
+        statement.setInt(debut + 2, livre.getQuantiteTotale());
+        statement.setInt(debut + 3, livre.getQuantiteDisponible());
+    }
+
+    private Livre mapper(ResultSet result) throws SQLException {
+        Livre livre = new Livre(
+            result.getInt("id"),
+            result.getString("titre"),
+            result.getString("auteur"),
+            result.getInt("annee_publication"),
+            result.getString("isbn"),
+            result.getString("categorie"),
+            result.getString("maison_edition"),
+            result.getInt("quantite_totale"),
+            result.getInt("quantite_disponible")
+        );
+        return livre;
+    }
 }
