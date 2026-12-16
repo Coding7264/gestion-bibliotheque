@@ -2,6 +2,7 @@ package sn.ucad.bibliotheque.view;
 
 import sn.ucad.bibliotheque.model.Etudiant;
 import sn.ucad.bibliotheque.service.EtudiantService;
+import sn.ucad.bibliotheque.service.SessionContext;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -14,6 +15,7 @@ final class EtudiantsPanel extends JPanel {
     private final JTextField email = new JTextField();
     private final JTextField matricule = new JTextField();
     private final JTextField search = new JTextField(22);
+    private final boolean administrateur = SessionContext.ADMIN.equals(SessionContext.role());
     private final DefaultTableModel model = new DefaultTableModel(
         new Object[]{"ID", "Nom", "Prénom", "E-mail", "Matricule"}, 0) {
         @Override public boolean isCellEditable(int row, int column) { return false; }
@@ -98,7 +100,7 @@ final class EtudiantsPanel extends JPanel {
         table.getColumnModel().getColumn(2).setPreferredWidth(220);
         table.getColumnModel().getColumn(3).setPreferredWidth(280);
         table.getSelectionModel().addListSelectionListener(event -> {
-            if (!event.getValueIsAdjusting() && table.getSelectedRow() >= 0) {
+            if (administrateur && !event.getValueIsAdjusting() && table.getSelectedRow() >= 0) {
                 int row = table.convertRowIndexToModel(table.getSelectedRow());
                 selectedId = (int) model.getValueAt(row, 0);
                 nom.setText(String.valueOf(model.getValueAt(row, 1)));
@@ -113,7 +115,8 @@ final class EtudiantsPanel extends JPanel {
         search.putClientProperty("JTextField.placeholderText", "Nom, prénom ou matricule");
         JButton delete = Theme.dangerButton("Supprimer");
         JButton refresh = Theme.button("Actualiser", false);
-        tools.add(new JLabel("Rechercher")); tools.add(search); tools.add(refresh); tools.add(delete);
+        tools.add(new JLabel("Rechercher")); tools.add(search); tools.add(refresh);
+        if (administrateur) tools.add(delete);
         surface.add(tools, BorderLayout.NORTH);
         surface.add(new JScrollPane(table), BorderLayout.CENTER);
         search.addActionListener(e -> refresh());
@@ -123,7 +126,7 @@ final class EtudiantsPanel extends JPanel {
             public void changedUpdate(javax.swing.event.DocumentEvent e) { refresh(); }
         });
         refresh.addActionListener(e -> refresh());
-        delete.addActionListener(e -> deleteSelected());
+        if (administrateur) delete.addActionListener(e -> deleteSelected());
         return surface;
     }
 

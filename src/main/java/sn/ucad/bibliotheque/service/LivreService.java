@@ -33,24 +33,29 @@ public class LivreService {
     }
 
     public List<Livre> listerTous() throws SQLException {
+        SessionContext.requireAuthenticated();
         return livreDAO.listerTous();
     }
 
     public Livre rechercherParId(int id) throws SQLException {
+        SessionContext.requireAuthenticated();
         return livreDAO.rechercherParId(id);
     }
 
     public Livre rechercherParIsbn(String isbn) throws SQLException {
+        SessionContext.requireAuthenticated();
         return livreDAO.rechercherParIsbn(isbn);
     }
 
     public void ajouter(Livre livre) throws SQLException {
+        SessionContext.requireAuthenticated();
         verifier(livre);
         verifierIsbnUnique(livre);
         livreDAO.ajouter(livre);
     }
 
     public void modifier(Livre livre) throws SQLException {
+        SessionContext.requireAdmin();
         verifier(livre);
         verifierIsbnUnique(livre);
         int empruntsEnCours = livreDAO.compterEmpruntsEnCours(livre.getId());
@@ -63,6 +68,7 @@ public class LivreService {
     }
 
     public void supprimer(int id) throws SQLException {
+        SessionContext.requireAdmin();
         livreDAO.supprimer(id);
     }
 

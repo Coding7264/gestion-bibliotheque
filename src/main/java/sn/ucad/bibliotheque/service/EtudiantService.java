@@ -19,24 +19,29 @@ public class EtudiantService {
     }
 
     public List<Etudiant> listerTous() throws SQLException {
+        SessionContext.requireAuthenticated();
         return etudiantDAO.listerTous();
     }
 
     public Etudiant rechercherParId(int id) throws SQLException {
+        SessionContext.requireAuthenticated();
         return etudiantDAO.rechercherParId(id);
     }
 
     public void ajouter(Etudiant etudiant) throws SQLException {
+        SessionContext.requireAuthenticated();
         verifier(etudiant);
         etudiantDAO.ajouter(etudiant);
     }
 
     public void modifier(Etudiant etudiant) throws SQLException {
+        SessionContext.requireAdmin();
         verifier(etudiant);
         etudiantDAO.modifier(etudiant);
     }
 
     public void supprimer(int id) throws SQLException {
+        SessionContext.requireAdmin();
         etudiantDAO.supprimer(id);
     }
 

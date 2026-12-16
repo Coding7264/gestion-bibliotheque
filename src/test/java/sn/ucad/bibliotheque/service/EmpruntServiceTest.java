@@ -2,13 +2,16 @@
 package sn.ucad.bibliotheque.service;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 import sn.ucad.bibliotheque.model.Etudiant;
 import sn.ucad.bibliotheque.model.Livre;
 import sn.ucad.bibliotheque.model.Emprunt;
+import sn.ucad.bibliotheque.util.DatabaseTestExtension;
 
+@ExtendWith(DatabaseTestExtension.class)
 public class EmpruntServiceTest {
 
     @Test

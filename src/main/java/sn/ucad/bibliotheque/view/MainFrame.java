@@ -3,6 +3,8 @@ package sn.ucad.bibliotheque.view;
 import sn.ucad.bibliotheque.service.EmpruntService;
 import sn.ucad.bibliotheque.service.EtudiantService;
 import sn.ucad.bibliotheque.service.LivreService;
+import sn.ucad.bibliotheque.service.AuthService;
+import sn.ucad.bibliotheque.service.SessionContext;
 
 import javax.swing.*;
 import java.awt.*;
@@ -17,9 +19,12 @@ public class MainFrame extends JFrame {
     private final DashboardPanel dashboard;
     private final LivresPanel livresPanel;
     private final EmpruntsPanel empruntsPanel;
+    private final boolean administrateur;
 
     public MainFrame() {
         super("Bibliothèque UCAD | Gestion");
+        SessionContext.requireAuthenticated();
+        administrateur = "ADMIN".equals(SessionContext.role());
         EtudiantService etudiantService = new EtudiantService();
         LivreService livreService = new LivreService();
         EmpruntService empruntService = new EmpruntService();
@@ -31,8 +36,8 @@ public class MainFrame extends JFrame {
 
         dashboard = new DashboardPanel(etudiantService, livreService, empruntService, this::showPage);
         livresPanel = new LivresPanel(livreService);
-        empruntsPanel = new EmpruntsPanel(etudiantService, livreService, empruntService,
-            livresPanel::refresh);
+        empruntsPanel = new EmpruntsPanel(
+            etudiantService, livreService, empruntService, livresPanel::refresh);
         content.setBackground(Theme.PALE);
         content.add(dashboard, "dashboard");
         content.add(new EtudiantsPanel(etudiantService), "etudiants");
@@ -40,6 +45,9 @@ public class MainFrame extends JFrame {
         content.add(empruntsPanel, "emprunts");
         content.add(new RetoursPanel(empruntService, livresPanel::refresh), "retours");
         content.add(new HistoriquePanel(empruntService), "historique");
+        if (administrateur) {
+            content.add(new GestionUtilisateursPanel(), "utilisateurs");
+        }
         add(buildSidebar(), BorderLayout.WEST);
         add(content, BorderLayout.CENTER);
         showPage("dashboard");
@@ -83,6 +91,9 @@ public class MainFrame extends JFrame {
         addNav(links, "emprunts", "⇄   Emprunts");
         addNav(links, "retours", "↩   Retours");
         addNav(links, "historique", "◷   Historique & retards");
+        if (administrateur) {
+            addNav(links, "utilisateurs", "♙   Utilisateurs");
+        }
         JLabel footer = new JLabel("Gestion de bibliothèque · UCAD", SwingConstants.CENTER);
         footer.setForeground(new Color(175, 191, 214));
         footer.setFont(new Font("SansSerif", Font.PLAIN, 10));
@@ -116,6 +127,9 @@ public class MainFrame extends JFrame {
     }
 
     private void showPage(String page) {
+        if (!navigation.containsKey(page) || (!administrateur && "utilisateurs".equals(page))) {
+            throw new SecurityException("Cette fonctionnalité n'est pas autorisée.");
+        }
         cards.show(content, page);
         navigation.forEach((key, button) -> {
             boolean selected = key.equals(page);
@@ -128,6 +142,7 @@ public class MainFrame extends JFrame {
 
     private void logout() {
         dispose();
+        new AuthService().deconnecter();
         LoginDialog login = new LoginDialog();
         login.setVisible(true);
         if (login.getRole() != null) new MainFrame().setVisible(true);

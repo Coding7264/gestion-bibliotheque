@@ -8,7 +8,7 @@
 4. **Conception objet** — illustrer l'héritage, l'interface `Empruntable` et les associations (1 min).
 5. **Règles métier importantes** — emprunt, retour, disponibilité, transactions et retards (2 min).
 6. **Démonstration** — dérouler un scénario complet (2 min).
-7. **Tests et conclusion** — annoncer la suite de 25 tests et les perspectives (1 min).
+7. **Tests et conclusion** — annoncer la suite de 41 tests et les perspectives (1 min).
 
 ## 2. Expliquer l'architecture
 
@@ -63,13 +63,13 @@ Le projet est une application locale de portée universitaire. SQLite conserve l
 
 L'extension JUnit crée une base temporaire par test et remplace l'URL via `bibliotheque.db.url`. Elle nettoie ensuite le répertoire temporaire.
 
-### Le bibliothécaire s'authentifie-t-il ?
+### Comment l'application gère-t-elle l'authentification ?
 
-Non. `Bibliothecaire` est un modèle du domaine, mais le programme ne fournit pas encore de comptes ni d'authentification.
+Les comptes sont conservés dans SQLite. Le mot de passe est vérifié avec PBKDF2 et un sel aléatoire. Au premier lancement sans administrateur actif, un écran d'initialisation demande de créer le premier compte avec un mot de passe fort. Les rôles de connexion sont `ADMIN` et `BIBLIOTHECAIRE` ; seuls les administrateurs gèrent les comptes. Les étudiants/adhérents ne disposent pas de comptes.
 
 ### Quelles améliorations envisageriez-vous ?
 
-Ajouter l'authentification, la sauvegarde guidée, des validations de données plus complètes, des tests automatisés des interactions Swing et éventuellement une architecture adaptée à plusieurs postes.
+Ajouter la sauvegarde guidée, des validations de données plus complètes, des tests automatisés des interactions Swing et éventuellement une architecture adaptée à plusieurs postes.
 
 ## 5. Scénario de démonstration
 
@@ -103,4 +103,4 @@ Relancer ou actualiser l'application sur cette base. Le prêt reste actif et app
 - Montrer une règle importante avec son effet à l'écran et son contrôle dans SQLite.
 - Distinguer les fonctionnalités réalisées des perspectives.
 - Présenter le rollback comme une protection de cohérence, pas seulement comme un mot-clé JDBC.
-- Terminer par les tests : 25 tests, sans échec lors de la vérification finale.
+- Terminer par les tests : 41 tests, sans échec lors de la vérification finale.

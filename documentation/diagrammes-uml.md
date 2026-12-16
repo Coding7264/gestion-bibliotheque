@@ -241,7 +241,7 @@ flowchart LR
   B --> UC11
 ```
 
-Le rôle d'acteur représente l'utilisateur humain de l'interface ; il n'existe pas de compte ou d'authentification dans le programme.
+Les acteurs utilisent des comptes authentifiés. L'administrateur supervise l'application et gère les comptes ; le bibliothécaire gère les opérations quotidiennes, sans accès à la gestion des utilisateurs. Les étudiants/adhérents sont des données métier sans compte de connexion.
 
 ## 4. Séquence — enregistrement d'un emprunt
 

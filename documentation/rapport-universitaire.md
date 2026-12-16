@@ -14,7 +14,7 @@ Année universitaire : *à compléter*
 
 ## Résumé
 
-Ce projet consiste à réaliser une application desktop de gestion d'une bibliothèque universitaire. Elle permet de gérer les étudiants et les livres, d'enregistrer les emprunts et les retours, et de consulter les prêts en cours, l'historique et les retards. L'application est développée en Java 17 avec Swing. Les données sont stockées dans une base SQLite accédée par JDBC. L'architecture sépare les modèles, les DAO, les services, les vues et les utilitaires. Les transactions protègent la cohérence entre l'enregistrement d'un prêt et la disponibilité du livre. La suite vérifiée comporte 25 tests JUnit 5.
+Ce projet consiste à réaliser une application desktop de gestion d'une bibliothèque universitaire. Elle permet de gérer les étudiants et les livres, d'enregistrer les emprunts et les retours, et de consulter les prêts en cours, l'historique et les retards. L'application est développée en Java 17 avec Swing. Les données sont stockées dans une base SQLite accédée par JDBC. L'architecture sépare les modèles, les DAO, les services, les vues et les utilitaires. Les transactions protègent la cohérence entre l'enregistrement d'un prêt et la disponibilité du livre. L'accès est contrôlé par les rôles `ADMIN` et `BIBLIOTHECAIRE`, et les mots de passe sont hachés. La suite vérifiée comporte 41 tests JUnit 5.
 
 **Mots-clés :** Java, POO, Swing, JDBC, SQLite, DAO, transactions, bibliothèque.
 
@@ -48,7 +48,7 @@ Réaliser une application desktop permettant de gérer les opérations courantes
 
 ### 2.1 Utilisateurs et besoins
 
-L'utilisateur principal est le bibliothécaire. Il doit consulter rapidement l'état du fonds et effectuer les opérations depuis des formulaires et tableaux. L'application actuelle ne possède pas de compte utilisateur ni d'authentification.
+L'administrateur gère l'ensemble de l'application et des comptes. Le bibliothécaire gère les étudiants, les livres, les emprunts, les retours et l'historique, sans accès à la gestion des utilisateurs. Les adhérents/étudiants sont des données métier et ne possèdent pas de compte de connexion. La création du premier administrateur est proposée au démarrage uniquement si aucun administrateur actif n'existe.
 
 ### 2.2 Architecture
 
@@ -105,7 +105,7 @@ Le DAO fournit les listes de prêts ainsi que les recherches par étudiant et pa
 
 ## Chapitre 5 — Vérification et tests
 
-La vérification finale a été exécutée avec Maven : **25 tests exécutés, 0 échec, 0 erreur, 0 test ignoré**. Ils couvrent le schéma et l'intégrité SQLite, les opérations DAO, les règles de prêt et de retour, les commits/rollbacks, les recherches et retards, ainsi que la construction des panneaux Swing.
+La vérification finale a été exécutée avec Maven : **41 tests exécutés, 0 échec, 0 erreur, 0 test ignoré**. Ils couvrent l'authentification et les rôles, la création du premier administrateur, la compatibilité des comptes existants, la migration contrôlée et la préservation des données, le hachage des mots de passe, ainsi que le schéma et l'intégrité SQLite, les opérations DAO, les règles de prêt et de retour, les commits/rollbacks, les recherches et retards, et la construction des panneaux Swing.
 
 Pour exécuter les tests depuis la racine :
 
@@ -117,13 +117,13 @@ Les tests persistants s'appuient sur `DatabaseTestExtension`. Une base temporair
 
 ## Chapitre 6 — Limites et perspectives
 
-Le projet répond aux besoins de gestion décrits, mais plusieurs évolutions sont possibles : authentification et autorisations, pagination pour un grand catalogue, validation plus complète des coordonnées, recherche SQL optimisée, export des états, politique de sauvegarde intégrée et tests d'interaction automatisés de l'interface.
+Le projet répond aux besoins de gestion décrits, mais plusieurs évolutions sont possibles : pagination pour un grand catalogue, validation plus complète des coordonnées, recherche SQL optimisée, export des états, politique de sauvegarde intégrée et tests d'interaction automatisés de l'interface.
 
 Ces éléments sont des perspectives et ne sont pas présentés comme des fonctions déjà livrées.
 
 ## Conclusion générale
 
-Le projet met en pratique les notions de programmation orientée objet, d'héritage, d'interface Java, de séparation en couches, d'accès JDBC et de transactions. L'interface Swing permet d'utiliser les principales fonctions de bibliothèque depuis un poste de travail. SQLite et les contraintes SQL protègent la cohérence des données, tandis que les transactions assurent le traitement atomique des prêts et retours. Enfin, les 25 tests automatisés fournissent une vérification reproductible du comportement principal.
+Le projet met en pratique les notions de programmation orientée objet, d'héritage, d'interface Java, de séparation en couches, d'accès JDBC et de transactions. L'interface Swing permet d'utiliser les principales fonctions de bibliothèque depuis un poste de travail. SQLite et les contraintes SQL protègent la cohérence des données, tandis que les transactions assurent le traitement atomique des prêts et retours. L'authentification et les contrôles de rôles protègent les opérations de gestion. Enfin, les 41 tests automatisés fournissent une vérification reproductible du comportement principal.
 
 ## Références internes au projet
 

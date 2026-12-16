@@ -40,6 +40,7 @@ public class EmpruntService {
      */
     public Emprunt enregistrerEmprunt(int etudiantId, int livreId)
             throws SQLException {
+        SessionContext.requireAuthenticated();
         try (Connection connection = DatabaseConnection.getConnection()) {
             connection.setAutoCommit(false);
             try {
@@ -85,6 +86,7 @@ public class EmpruntService {
 
     public void enregistrerRetour(int empruntId, LocalDate dateRetour)
             throws SQLException {
+        SessionContext.requireAuthenticated();
         if (dateRetour == null) {
             throw new IllegalArgumentException("La date de retour est obligatoire.");
         }
@@ -135,6 +137,7 @@ public class EmpruntService {
     }
 
     public List<Emprunt> listerEmpruntsEnRetard() throws SQLException {
+        SessionContext.requireAuthenticated();
         List<Emprunt> enRetard = new ArrayList<>();
         for (Emprunt emprunt : empruntDAO.listerEnCours()) {
             if (estEnRetard(emprunt)) enRetard.add(emprunt);
@@ -143,22 +146,27 @@ public class EmpruntService {
     }
 
     public List<Emprunt> consulterHistorique() throws SQLException {
+        SessionContext.requireAuthenticated();
         return empruntDAO.listerRetournes();
     }
 
     public List<Emprunt> listerTousLesEmprunts() throws SQLException {
+        SessionContext.requireAuthenticated();
         return empruntDAO.listerTous();
     }
 
     public List<Emprunt> listerEmpruntsEnCours() throws SQLException {
+        SessionContext.requireAuthenticated();
         return empruntDAO.listerEnCours();
     }
 
     public Emprunt rechercherEmprunt(int empruntId) throws SQLException {
+        SessionContext.requireAuthenticated();
         return empruntDAO.rechercherParId(empruntId);
     }
 
     public Emprunt effectuerEmprunt(int id, Etudiant etudiant, Livre livre) {
+    SessionContext.requireAuthenticated();
     for (Emprunt e : emprunts) {
 
     if (e.getEtudiant().getId() == etudiant.getId()
@@ -193,6 +201,7 @@ public class EmpruntService {
     }
 
     public void effectuerRetour(Emprunt emprunt) {
+        SessionContext.requireAuthenticated();
 
         if (emprunt.getDateRetourEffective() != null) {
             throw new IllegalStateException("Ce livre a déjà été retourné.");
@@ -203,6 +212,7 @@ public class EmpruntService {
     }
 
     public List<Emprunt> getEmprunts() {
+        SessionContext.requireAuthenticated();
         return emprunts;
     }
 }

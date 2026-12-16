@@ -55,7 +55,9 @@ public class DatabaseInitializer {
                 identifiant TEXT NOT NULL UNIQUE COLLATE NOCASE,
                 mot_de_passe TEXT NOT NULL,
                 sel TEXT NOT NULL,
-                role TEXT NOT NULL CHECK (role IN ('ADMIN', 'ADHERENT'))
+                role TEXT CHECK (role IN ('ADMIN', 'BIBLIOTHECAIRE')),
+                actif INTEGER NOT NULL DEFAULT 1 CHECK (actif IN (0, 1)),
+                a_verifier INTEGER NOT NULL DEFAULT 0 CHECK (a_verifier IN (0, 1))
             );
             """;
 
@@ -93,6 +95,8 @@ public class DatabaseInitializer {
                 migrerStock(connection, statement);
                 statement.execute("PRAGMA user_version = 1");
             }
+            migrerUtilisateurs(connection);
+            statement.execute("PRAGMA user_version = 2");
 
             System.out.println("Base de données initialisée avec succès.");
 
@@ -128,6 +132,89 @@ public class DatabaseInitializer {
         }
     }
 
+    private static void migrerUtilisateurs(Connection connection) throws SQLException {
+        String schemaSql;
+        boolean hasActive = false;
+        boolean hasVerification = false;
+        try (Statement inspection = connection.createStatement();
+             var schema = inspection.executeQuery(
+                 "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'utilisateurs'")) {
+            if (!schema.next()) {
+                throw new SQLException("La table des utilisateurs est introuvable.");
+            }
+            schemaSql = schema.getString(1);
+        }
+        try (Statement inspection = connection.createStatement();
+             var columns = inspection.executeQuery("PRAGMA table_info(utilisateurs)")) {
+            while (columns.next()) {
+                String name = columns.getString("name");
+                hasActive |= "actif".equals(name);
+                hasVerification |= "a_verifier".equals(name);
+            }
+        }
+        boolean hasLegacyRole = schemaSql != null
+            && schemaSql.toUpperCase(java.util.Locale.ROOT).contains("ADHERENT");
+        if (hasActive && hasVerification && !hasLegacyRole) {
+            return;
+        }
+
+        int legacyAccounts = compterRole(connection, "ADHERENT");
+        String activeExpression = hasActive
+            ? "CASE WHEN role = 'ADHERENT' THEN 0 ELSE actif END"
+            : "CASE WHEN role = 'ADHERENT' THEN 0 ELSE 1 END";
+        String verificationExpression = hasVerification
+            ? "CASE WHEN role = 'ADHERENT' THEN 1 ELSE a_verifier END"
+            : "CASE WHEN role = 'ADHERENT' THEN 1 ELSE 0 END";
+
+        boolean autoCommit = connection.getAutoCommit();
+        connection.setAutoCommit(false);
+        try (Statement migration = connection.createStatement()) {
+            migration.execute("DROP TABLE IF EXISTS utilisateurs_role_migration");
+            migration.execute("""
+                CREATE TABLE utilisateurs_role_migration (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    identifiant TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                    mot_de_passe TEXT NOT NULL,
+                    sel TEXT NOT NULL,
+                    role TEXT CHECK (role IN ('ADMIN', 'BIBLIOTHECAIRE')),
+                    actif INTEGER NOT NULL DEFAULT 1 CHECK (actif IN (0, 1)),
+                    a_verifier INTEGER NOT NULL DEFAULT 0 CHECK (a_verifier IN (0, 1))
+                )
+                """);
+            migration.execute("""
+                INSERT INTO utilisateurs_role_migration
+                    (id, identifiant, mot_de_passe, sel, role, actif, a_verifier)
+                SELECT id, identifiant, mot_de_passe, sel,
+                    CASE WHEN role = 'ADMIN' THEN 'ADMIN' ELSE NULL END,
+                    %s,
+                    %s
+                FROM utilisateurs
+                """.formatted(activeExpression, verificationExpression));
+            migration.execute("DROP TABLE utilisateurs");
+            migration.execute("ALTER TABLE utilisateurs_role_migration RENAME TO utilisateurs");
+            connection.commit();
+        } catch (SQLException e) {
+            connection.rollback();
+            throw e;
+        } finally {
+            connection.setAutoCommit(autoCommit);
+        }
+
+        if (legacyAccounts > 0) {
+            System.out.println("ATTENTION : " + legacyAccounts
+                + " ancien(s) compte(s) ADHERENT désactivé(s) et à valider dans la gestion des utilisateurs.");
+        }
+    }
+
+    private static int compterRole(Connection connection, String role) throws SQLException {
+        try (var statement = connection.prepareStatement(
+                 "SELECT COUNT(*) FROM utilisateurs WHERE role = ?")) {
+            statement.setString(1, role);
+            try (var result = statement.executeQuery()) {
+                return result.next() ? result.getInt(1) : 0;
+            }
+        }
+    }
     private static void migrerStock(Connection connection, Statement statement) throws SQLException {
         autoriserStockNul(connection, statement);
         try (var result = statement.executeQuery("""

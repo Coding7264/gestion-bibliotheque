@@ -2,6 +2,7 @@ package sn.ucad.bibliotheque.view;
 
 import sn.ucad.bibliotheque.model.Livre;
 import sn.ucad.bibliotheque.service.LivreService;
+import sn.ucad.bibliotheque.service.SessionContext;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -19,6 +20,7 @@ final class LivresPanel extends JPanel {
     private final JTextField quantiteTotale = new JTextField();
     private final JTextField quantiteDisponible = new JTextField();
     private final JTextField search = new JTextField(22);
+    private final boolean administrateur = "ADMIN".equals(SessionContext.role());
     private final DefaultTableModel model = new DefaultTableModel(
         new Object[]{"ID", "Titre", "Auteur", "Année", "ISBN", "Catégorie",
             "Maison d'édition", "Quantité totale", "Quantité disponible", "Stock", "Disponibilité"}, 0) {
@@ -129,7 +131,7 @@ final class LivresPanel extends JPanel {
         setColumnWidth(table, "Stock", 90);
         setColumnWidth(table, "Disponibilité", 110);
         table.getSelectionModel().addListSelectionListener(event -> {
-            if (!event.getValueIsAdjusting() && table.getSelectedRow() >= 0) {
+            if (administrateur && !event.getValueIsAdjusting() && table.getSelectedRow() >= 0) {
                 int row = table.convertRowIndexToModel(table.getSelectedRow());
                 selectedId = (int) model.getValueAt(row, 0);
                 titre.setText(String.valueOf(model.getValueAt(row, 1)));
@@ -153,11 +155,11 @@ final class LivresPanel extends JPanel {
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         actions.setOpaque(false);
         actions.add(refresh);
-        actions.add(delete);
+        if (administrateur) actions.add(delete);
         JPanel tools = new JPanel(new BorderLayout(8, 0));
         tools.setOpaque(false);
         tools.add(searchControls, BorderLayout.CENTER);
-        tools.add(actions, BorderLayout.EAST);
+        if (administrateur) tools.add(actions, BorderLayout.EAST);
         surface.add(tools, BorderLayout.NORTH);
         surface.add(new JScrollPane(table), BorderLayout.CENTER);
         search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
@@ -166,7 +168,7 @@ final class LivresPanel extends JPanel {
             public void changedUpdate(javax.swing.event.DocumentEvent e) { refresh(); }
         });
         refresh.addActionListener(e -> refresh());
-        delete.addActionListener(e -> deleteSelected());
+        if (administrateur) delete.addActionListener(e -> deleteSelected());
         return surface;
     }
 

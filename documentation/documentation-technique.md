@@ -20,8 +20,10 @@ L'application vise à centraliser ces opérations, protéger l'intégrité des d
 - Emprunts : choix d'un étudiant et d'un livre disponible, création du prêt, date d'emprunt du jour et échéance à 14 jours.
 - Retours : recherche d'un prêt par identifiant, affichage de son état et enregistrement du retour.
 - Consultation : prêts en cours, prêts retournés (historique), recherche par étudiant ou par livre, retards et nombre de jours de retard.
+- Authentification : connexion des comptes conservés dans SQLite, initialisation contrôlée du premier administrateur et gestion des comptes réservée aux administrateurs.
+- Autorisations : `ADMIN` supervise l'application et gère les comptes ; `BIBLIOTHECAIRE` gère les étudiants, livres, emprunts, retours et historiques. Les étudiants/adhérents sont des données métier et n'ont pas de compte de connexion.
 
-Le projet ne comporte pas de connexion utilisateur, de gestion de rôles dans l'interface, de réservation, de prolongation, de pénalité financière ou d'export de rapports.
+Le projet ne comporte pas de réservation, de prolongation, de pénalité financière ou d'export de rapports.
 
 ## 4. Architecture
 
@@ -29,13 +31,15 @@ Les responsabilités sont séparées par package :
 
 | Package | Responsabilité | Principales classes |
 |---|---|---|
-| `model` | Objets métier et liens entre concepts | `Personne`, `Etudiant`, `Bibliothecaire`, `Document`, `Livre`, `Emprunt`, `Empruntable` |
+| `model` | Objets métier et liens entre concepts | `Personne`, `Etudiant`, `Bibliothecaire`, `Utilisateur`, `Document`, `Livre`, `Emprunt`, `Empruntable` |
 | `dao` | Requêtes préparées, lecture et écriture SQLite | `EtudiantDAO`, `LivreDAO`, `EmpruntDAO` |
-| `service` | Validation métier et orchestration des DAO | `EtudiantService`, `LivreService`, `EmpruntService` |
-| `view` | Fenêtres, formulaires, tables et navigation Swing | `MainFrame`, `DashboardPanel`, `EtudiantsPanel`, `LivresPanel`, `EmpruntsPanel`, `RetoursPanel`, `HistoriquePanel`, `Theme` |
+| `service` | Validation métier, autorisations et orchestration des DAO | `AuthService`, `SessionContext`, `EtudiantService`, `LivreService`, `EmpruntService` |
+| `view` | Fenêtres, formulaires, tables et navigation Swing | `MainFrame`, `LoginDialog`, `AdminBootstrapDialog`, `GestionUtilisateursPanel`, panneaux métier et `Theme` |
 | `util` | Connexion et création des tables/index | `DatabaseConnection`, `DatabaseInitializer` |
 
-`App` initialise la base, choisit l'apparence Swing système et ouvre `MainFrame`. `MainFrame` construit les panneaux et gère la navigation avec `CardLayout`. Les vues utilisent les services ; elles ne contiennent pas de SQL.
+`App` initialise la base, crée le premier administrateur via un écran d'initialisation si nécessaire, puis ouvre la connexion. `MainFrame` n'est accessible qu'après authentification et adapte la navigation au rôle. Les services contrôlent aussi les permissions ; masquer une entrée de navigation n'est pas le contrôle d'accès.
+
+`AuthService` conserve le format existant de hachage des mots de passe : PBKDF2 avec `PBKDF2WithHmacSHA256`, 600 000 itérations, sel aléatoire de 16 octets et sortie de 256 bits. Les mots de passe nouvellement définis doivent faire au moins 6 caractères et contenir une majuscule, une minuscule, un chiffre et un caractère spécial. Aucun mot de passe n'est renvoyé par les opérations de consultation.
 
 ### Modèles et relations objet
 
@@ -58,6 +62,9 @@ Dans la base, un étudiant et un livre peuvent apparaître dans plusieurs lignes
 | `etudiants` | `id`, `nom`, `prenom`, `email`, `matricule` | clé primaire auto-incrémentée ; nom, prénom et matricule non nuls ; matricule `UNIQUE` |
 | `livres` | `id`, `titre`, `auteur`, `annee_publication`, `isbn`, `disponible` | clé primaire ; titre et auteur non nuls ; ISBN unique ; disponibilité limitée à `0` ou `1` |
 | `emprunts` | `id`, `etudiant_id`, `livre_id`, `date_emprunt`, `date_retour_prevue`, `date_retour_effective` | clés étrangères vers étudiant et livre ; dates obligatoires sauf retour effectif |
+| `utilisateurs` | `id`, `identifiant`, `mot_de_passe`, `sel`, `role`, `actif`, `a_verifier` | rôle de connexion `ADMIN` ou `BIBLIOTHECAIRE` ; identifiant unique sans distinction de casse ; hachage PBKDF2 et sel, jamais le mot de passe en clair. Un rôle nul désigne uniquement un ancien compte désactivé en attente de vérification. |
+
+La migration des anciens comptes `ADHERENT` ne leur attribue pas automatiquement une fonction : elle les désactive, efface leur rôle de connexion et marque leur fiche « à vérifier ». Un administrateur doit confirmer l'identité et la fonction avant d'attribuer `ADMIN` ou `BIBLIOTHECAIRE` et de réactiver le compte. Les étudiants et les données de bibliothèque ne sont pas modifiés par cette migration.
 
 Les clés étrangères ne définissent pas de suppression en cascade. SQLite refuse donc une suppression qui rendrait un emprunt historique orphelin.
 
@@ -92,7 +99,7 @@ Un prêt est en retard si sa date de retour effective est nulle **et** si `Local
 
 Les tests de persistance utilisent `DatabaseTestExtension`, qui crée une base SQLite temporaire par test, initialise son schéma, configure `bibliotheque.db.url`, puis supprime le dossier temporaire.
 
-La suite comprend 25 tests : tests de création de schéma, opérations DAO, intégrité et contraintes, transactions et rollbacks d'emprunt/retour, recherches et historiques, calcul des retards, et construction des panneaux Swing. Les tests métier en mémoire de `EmpruntService` sont aussi conservés.
+La suite comprend 41 tests : tests d'authentification et d'autorisations, création du premier administrateur, compatibilité de connexion des comptes existants, hachage des mots de passe, migration contrôlée et préservation des données, création de schéma, opérations DAO, intégrité et contraintes, transactions et rollbacks d'emprunt/retour, recherches et historiques, calcul des retards, et construction des panneaux Swing.
 
 Commande depuis la racine Maven :
 
@@ -100,4 +107,4 @@ Commande depuis la racine Maven :
 mvn test
 ```
 
-Résultat de la vérification de la phase 5 : compilation réussie, 25 tests réussis, aucun échec et aucune erreur.
+Résultat de la vérification : compilation réussie, 41 tests réussis, aucun échec et aucune erreur.

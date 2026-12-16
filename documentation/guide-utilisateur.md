@@ -22,7 +22,7 @@ La version Java doit être 17 ou supérieure. Depuis la racine du projet, compil
 mvn test
 ```
 
-La suite comprend 25 tests. Une connexion réseau peut être nécessaire lors du premier lancement de Maven pour télécharger les dépendances.
+La suite comprend 41 tests. Une connexion réseau peut être nécessaire lors du premier lancement de Maven pour télécharger les dépendances.
 
 ## 3. Initialisation et emplacement de la base
 
@@ -30,7 +30,7 @@ Au démarrage, `App` appelle `DatabaseInitializer.initialize()`. Cette méthode 
 
 Par défaut, SQLite utilise le chemin relatif `database/bibliotheque.db`. Il faut donc lancer l'application depuis la racine du projet. La propriété JVM `bibliotheque.db.url` permet d'utiliser un autre fichier ; elle sert notamment aux bases temporaires des tests.
 
-La base contient les tables `etudiants`, `livres` et `emprunts`. Elle active les clés étrangères pour chaque connexion. Conserver une copie de sauvegarde du fichier avant toute manipulation manuelle.
+La base contient les tables `etudiants`, `livres`, `emprunts` et `utilisateurs`. Elle active les clés étrangères pour chaque connexion. Conserver une copie de sauvegarde du fichier avant toute manipulation manuelle.
 
 ## 4. Lancer l'application
 
@@ -40,18 +40,27 @@ La base contient les tables `etudiants`, `livres` et `emprunts`. Elle active les
 2. Utiliser **Run Java** au-dessus de `main`.
 3. Si l'application ne trouve pas le fichier de base, vérifier que le répertoire de travail de l'exécution est bien la racine du projet.
 
+Au premier lancement, si aucun administrateur actif n'existe, l'application demande de créer le premier compte `ADMIN`. Choisir un identifiant et un mot de passe d'au moins 6 caractères avec une majuscule, une minuscule, un chiffre et un caractère spécial. Cette initialisation ne crée qu'un administrateur et ne permet pas l'inscription publique. Les comptes déjà présents sont conservés.
+
+Lors de la migration, les anciens comptes qui avaient le rôle `ADHERENT` sont désactivés et marqués « À vérifier » ; leur rôle de connexion reste vide jusqu'à validation. Après connexion en administrateur, sauvegarder les données, ouvrir **Utilisateurs**, vérifier l'identité et la fonction de chaque personne, choisir son nouveau rôle, cocher la confirmation et décider si le compte doit être actif. Ne réactivez que les comptes dont la fonction a été confirmée.
+
 ### Depuis PowerShell
 
 Après avoir exécuté `mvn test`, lancer depuis la racine :
 
 ```powershell
-$sqliteDriver = "$env:USERPROFILE\.m2\repository\org\xerial\sqlite-jdbc\3.46.1.0\sqlite-jdbc-3.46.1.0.jar"
-java -cp "target\classes;$sqliteDriver" sn.ucad.bibliotheque.App
+.\mvnw.cmd -q dependency:build-classpath "-Dmdep.outputFile=target\classpath.txt"
+$dependencies = Get-Content target\classpath.txt -Raw
+java -cp "target\classes;$dependencies" sn.ucad.bibliotheque.App
 ```
 
 ## 5. Utiliser les écrans
 
-La barre latérale donne accès au tableau de bord, aux étudiants, aux livres, aux emprunts, aux retours et à l'historique/retards.
+Après connexion, un `ADMIN` accède à toutes les fonctions, y compris la gestion des utilisateurs. Un `BIBLIOTHECAIRE` accède au tableau de bord, aux étudiants, aux livres, aux emprunts, aux retours et à l'historique/retards. Les adhérents/étudiants n'ont pas de compte de connexion.
+
+### Gestion des utilisateurs (administrateur)
+
+Ouvrir **Utilisateurs** pour consulter, créer, modifier, activer et désactiver les comptes. Seul un `ADMIN` peut y accéder. Choisir l'identifiant, un mot de passe initial d'au moins 6 caractères comprenant une majuscule, une minuscule, un chiffre et un caractère spécial, puis le rôle `ADMIN` ou `BIBLIOTHECAIRE`. Les mots de passe sont stockés sous forme de hachage PBKDF2 avec un sel aléatoire ; ils ne sont pas affichés dans la liste. Une fiche « À vérifier » doit faire l'objet d'une vérification d'identité/fonction avant d'être affectée à un rôle et activée.
 
 ### Tableau de bord
 

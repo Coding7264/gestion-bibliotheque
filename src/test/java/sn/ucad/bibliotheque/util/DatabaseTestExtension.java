@@ -3,6 +3,8 @@ package sn.ucad.bibliotheque.util;
 import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
+import sn.ucad.bibliotheque.service.AuthService;
+import sn.ucad.bibliotheque.service.TestSessions;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -25,10 +27,13 @@ public class DatabaseTestExtension
             "jdbc:sqlite:" + directory.resolve("bibliotheque-test.db")
         );
         DatabaseInitializer.initialize();
+        new AuthService().deconnecter();
+        TestSessions.connecterAdministrateur();
     }
 
     @Override
     public void afterEach(ExtensionContext context) throws IOException {
+        new AuthService().deconnecter();
         System.clearProperty(DatabaseConnection.URL_PROPERTY);
         Path directory = context.getStore(NAMESPACE)
             .remove(DATABASE_KEY, Path.class);

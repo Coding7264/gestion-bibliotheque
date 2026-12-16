@@ -9,6 +9,8 @@ import sn.ucad.bibliotheque.dao.EmpruntDAO;
 import sn.ucad.bibliotheque.model.Emprunt;
 import sn.ucad.bibliotheque.model.Etudiant;
 import sn.ucad.bibliotheque.model.Livre;
+import sn.ucad.bibliotheque.service.SessionContext;
+import sn.ucad.bibliotheque.service.TestSessions;
 import sn.ucad.bibliotheque.util.DatabaseTestExtension;
 
 import javax.swing.*;
@@ -20,12 +22,30 @@ import java.util.List;
 import java.util.UUID;
 import java.time.format.DateTimeFormatter;
 
+import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @ExtendWith(DatabaseTestExtension.class)
 class SwingViewsTest {
+    @Test
+    void construitLaFenetrePrincipalePourUnBibliothecaire() throws Exception {
+        assumeFalse(GraphicsEnvironment.isHeadless());
+        TestSessions.connecterBibliothecaire();
+
+        MainFrame frame = new MainFrame();
+        try {
+            assertNotNull(field(frame, "dashboard", DashboardPanel.class));
+            assertNotNull(field(frame, "empruntsPanel", EmpruntsPanel.class));
+            assertEquals(SessionContext.BIBLIOTHECAIRE, SessionContext.role());
+            assertEquals(6, field(frame, "content", JPanel.class).getComponentCount());
+        } finally {
+            frame.dispose();
+        }
+    }
+
     @Test
     void construitLesPanneauxEtLeTableauDeBord() throws Exception {
         EtudiantService students = new EtudiantService();

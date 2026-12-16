@@ -12,4 +12,4 @@ Projet de Licence 2 TDSI, UCAD. Cette documentation décrit l'application telle 
 
 ## Résumé du projet
 
-Application desktop Java 17 en Swing, organisée en Model / DAO / Service / View / Util. SQLite est accédée par JDBC. Les emprunts sont prévus pour 14 jours ; emprunt et retour sont traités dans des transactions. La suite vérifiée pendant la phase 5 contient 25 tests JUnit.
+Application desktop Java 17 en Swing, organisée en Model / DAO / Service / View / Util. SQLite est accédée par JDBC. Les comptes de connexion utilisent les rôles `ADMIN` et `BIBLIOTHECAIRE` ; les étudiants/adhérents restent des données métier sans compte. L'administrateur gère les utilisateurs, tandis que le bibliothécaire gère les opérations quotidiennes. Les mots de passe sont hachés avec PBKDF2 et un sel aléatoire. La suite vérifiée contient 41 tests JUnit.

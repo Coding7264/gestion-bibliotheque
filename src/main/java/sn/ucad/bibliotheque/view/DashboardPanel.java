@@ -4,6 +4,7 @@ import sn.ucad.bibliotheque.model.Emprunt;
 import sn.ucad.bibliotheque.service.EmpruntService;
 import sn.ucad.bibliotheque.service.EtudiantService;
 import sn.ucad.bibliotheque.service.LivreService;
+import sn.ucad.bibliotheque.service.SessionContext;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -26,6 +27,7 @@ final class DashboardPanel extends JPanel {
 
     DashboardPanel(EtudiantService etudiants, LivreService livres,
                    EmpruntService emprunts, Consumer<String> navigate) {
+        SessionContext.requireAuthenticated();
         this.etudiants = etudiants;
         this.livres = livres;
         this.emprunts = emprunts;
