@@ -29,8 +29,10 @@ public class MainFrame extends JFrame {
         LivreService livreService = new LivreService();
         EmpruntService empruntService = new EmpruntService();
         setDefaultCloseOperation(WindowConstants.EXIT_ON_CLOSE);
-        setMinimumSize(new Dimension(1100, 720));
-        setSize(1320, 850);
+        // S'adapte à l'écran : le bas du menu (Mot de passe, Déconnexion) doit rester visible
+        Rectangle ecran = GraphicsEnvironment.getLocalGraphicsEnvironment().getMaximumWindowBounds();
+        setMinimumSize(new Dimension(Math.min(1100, ecran.width), Math.min(720, ecran.height)));
+        setSize(Math.min(1320, ecran.width), Math.min(850, ecran.height));
         setLocationRelativeTo(null);
         setLayout(new BorderLayout());
 
@@ -101,12 +103,19 @@ public class MainFrame extends JFrame {
         sidebarBottom.setOpaque(false);
         sidebarBottom.setLayout(new BoxLayout(sidebarBottom, BoxLayout.Y_AXIS));
         footer.setAlignmentX(Component.CENTER_ALIGNMENT);
+        JButton motDePasse = Theme.navigationButton("✎   Mot de passe");
+        motDePasse.setHorizontalAlignment(SwingConstants.LEFT);
+        motDePasse.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
+        motDePasse.setAlignmentX(Component.CENTER_ALIGNMENT);
+        motDePasse.addActionListener(e -> MotDePasseDialog.demander(this, new AuthService(), false));
         JButton logout = Theme.dangerButton("↪   Déconnexion");
         logout.setAlignmentX(Component.CENTER_ALIGNMENT);
         logout.setMaximumSize(new Dimension(Integer.MAX_VALUE, 44));
         logout.addActionListener(e -> logout());
         sidebarBottom.add(footer);
         sidebarBottom.add(Box.createVerticalStrut(12));
+        sidebarBottom.add(motDePasse);
+        sidebarBottom.add(Box.createVerticalStrut(7));
         sidebarBottom.add(logout);
         sidebar.add(brand, BorderLayout.NORTH);
         sidebar.add(links, BorderLayout.CENTER);
