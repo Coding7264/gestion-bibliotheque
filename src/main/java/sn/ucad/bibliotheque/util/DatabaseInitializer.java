@@ -96,6 +96,7 @@ public class DatabaseInitializer {
                 statement.execute("PRAGMA user_version = 1");
             }
             migrerUtilisateurs(connection);
+            ajouterColonnesComptes(connection);
             statement.execute("PRAGMA user_version = 2");
 
             System.out.println("Base de données initialisée avec succès.");
@@ -203,6 +204,36 @@ public class DatabaseInitializer {
         if (legacyAccounts > 0) {
             System.out.println("ATTENTION : " + legacyAccounts
                 + " ancien(s) compte(s) ADHERENT désactivé(s) et à valider dans la gestion des utilisateurs.");
+        }
+    }
+
+    /**
+     * E-mail obligatoire, mot de passe provisoire et demande « mot de passe oublié ».
+     * Ajoute les colonnes si elles manquent (base neuve ou ancienne base).
+     */
+    private static void ajouterColonnesComptes(Connection connection) throws SQLException {
+        java.util.Set<String> colonnes = new java.util.HashSet<>();
+        try (Statement inspection = connection.createStatement();
+             var result = inspection.executeQuery("PRAGMA table_info(utilisateurs)")) {
+            while (result.next()) {
+                colonnes.add(result.getString("name"));
+            }
+        }
+        try (Statement statement = connection.createStatement()) {
+            if (!colonnes.contains("email")) {
+                statement.execute("ALTER TABLE utilisateurs ADD COLUMN email TEXT");
+            }
+            if (!colonnes.contains("doit_changer_mdp")) {
+                statement.execute("ALTER TABLE utilisateurs "
+                    + "ADD COLUMN doit_changer_mdp INTEGER NOT NULL DEFAULT 0");
+            }
+            if (!colonnes.contains("reset_demande")) {
+                statement.execute("ALTER TABLE utilisateurs "
+                    + "ADD COLUMN reset_demande INTEGER NOT NULL DEFAULT 0");
+            }
+            // Une adresse e-mail ne peut servir qu'à un seul compte
+            statement.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_un_compte_par_email "
+                + "ON utilisateurs(email) WHERE email IS NOT NULL");
         }
     }
 

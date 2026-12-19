@@ -9,6 +9,7 @@ import java.util.Arrays;
 public final class AdminBootstrapDialog extends JDialog {
     private final AuthService authService = new AuthService();
     private final JTextField identifiant = new JTextField(22);
+    private final JTextField email = new JTextField(22);
     private final JPasswordField motDePasse = new JPasswordField(22);
     private final JPasswordField confirmation = new JPasswordField(22);
     private boolean administrateurCree;
@@ -20,6 +21,8 @@ public final class AdminBootstrapDialog extends JDialog {
         fields.add(new JLabel("Aucun administrateur n'existe. Créez le premier compte administrateur."));
         fields.add(new JLabel("Nom d'utilisateur"));
         fields.add(identifiant);
+        fields.add(new JLabel("Adresse e-mail"));
+        fields.add(email);
         fields.add(new JLabel("Mot de passe (6 caractères minimum, majuscule, minuscule, chiffre et symbole)"));
         fields.add(motDePasse);
         fields.add(new JLabel("Confirmer le mot de passe"));
@@ -50,7 +53,7 @@ public final class AdminBootstrapDialog extends JDialog {
                 afficherErreur("Les deux mots de passe ne correspondent pas.");
                 return;
             }
-            authService.initialiserPremierAdministrateur(identifiant.getText(), mdp);
+            authService.initialiserPremierAdministrateur(identifiant.getText(), email.getText(), mdp);
             administrateurCree = true;
             dispose();
         } catch (IllegalArgumentException | IllegalStateException e) {
